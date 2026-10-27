@@ -1,7 +1,7 @@
 [include]
   path = ~/.local.gitconfig
 [core]
-  pager = less -+F -+X
+	pager = hunk pager
 	logAllRefUpdates = true
   excludesFile = ~/.gitignore-global
 [push]
