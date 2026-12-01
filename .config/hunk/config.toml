@@ -1,7 +1,7 @@
 agent_notes = false
 animations = false
 copy_decorations = false
-cursor_line = "row"
+cursor_line = "number"
 file_gap = 3
 hunk_headers = true
 line_numbers = true
@@ -30,10 +30,10 @@ text        = "#c8d3f5"      # fg
 muted       = "#828bb8"      # fg_dark
  
 # Diff rows (delta: plus/minus-style) and word emphasis (plus/minus-emph-style)
-addedBg          = "#2a4556" # diff.add
-removedBg        = "#4b2a3d" # diff.delete
-addedContentBg   = "#305f6f"
-removedContentBg = "#6b2e43"
+addedBg          = "#233a48" # darkened from diff.add #2a4556 (cursor row blends 20% text on top)
+removedBg        = "#3a2a3f" # darkened from diff.delete #4b2a3d
+addedContentBg   = "#1f4a52" # was #305f6f; hue-shifted rather than lighter for contrast
+removedContentBg = "#5a2236" # was #6b2e43
 movedAddedBg     = "#343d5c" # git.change blended 20% over bg
 movedRemovedBg   = "#343d5c"
 contextBg        = "#222436"
