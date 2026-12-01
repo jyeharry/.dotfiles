@@ -10,20 +10,28 @@ ZINIT_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}/zinit/zinit.git"
 [ ! -d $ZINIT_HOME/.git ] && git clone https://github.com/zdharma-continuum/zinit.git "$ZINIT_HOME"
 source "${ZINIT_HOME}/zinit.zsh"
 
-zinit lucid for \
-  Aloxaf/fzf-tab \
-  OMZL::key-bindings.zsh \
-  OMZL::git.zsh \
-  OMZP::rails \
-  OMZP::git
+# Needed before the first prompt
+zinit light-mode for \
+  OMZL::key-bindings.zsh
 
+# Completions missing/broken? Run: rm ~/.zcompdump* && exec zsh
+
+# Git and Rails aliases, loaded right after the prompt appears
 zinit wait lucid light-mode for \
-  atinit"zicompinit; zicdreplay" \
-  zsh-users/zsh-syntax-highlighting \
-  atload"_zsh_autosuggest_start" \
-  zsh-users/zsh-autosuggestions \
+  OMZL::git.zsh \
+  OMZP::git \
+  OMZP::rails
+
+# Completion system and interactive plugins
+zinit wait lucid light-mode for \
   blockf atpull'zinit creinstall -q .' \
-  zsh-users/zsh-completions
+    zsh-users/zsh-completions \
+  atinit"zicompinit; zicdreplay" \
+    Aloxaf/fzf-tab \
+  atload"_zsh_autosuggest_start" \
+    zsh-users/zsh-autosuggestions \
+  zsh-users/zsh-syntax-highlighting
 
 eval "$(mise activate zsh)"
+
 # eval "$(zellij setup --generate-auto-start zsh)"

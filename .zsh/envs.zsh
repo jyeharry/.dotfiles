@@ -14,10 +14,8 @@ export PNPM_HOME="$HOME/Library/pnpm"
 
 export MANPAGER='nvim +Man!'
 
-export PATH=$PATH:$HOME/.local/bin/:$HOME/bin/
-export PATH="$PNPM_HOME:$PATH"
-export PATH="/usr/locale/opt/postgresql@18/bin:$PATH"
-export PATH="/usr/local/opt/libpq/bin:$PATH"
+typeset -U path PATH
+export PATH="/opt/homebrew/bin:/opt/homebrew/opt/postgresql@18/bin:/opt/homebrew/opt/libpq/bin:$PNPM_HOME:$PATH:$HOME/.local/bin:$HOME/bin"
 
 # export WORDCHARS=''
 
