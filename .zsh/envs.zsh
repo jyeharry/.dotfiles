@@ -22,7 +22,7 @@ export PATH="/opt/homebrew/bin:/opt/homebrew/opt/postgresql@18/bin:/opt/homebrew
 # fzf's command
 export FZF_DEFAULT_COMMAND="fd --hidden --follow --exclude '.git' --exclude 'node_modules'"
 export FZF_PREVIEW_BIND_OPTS='--bind=ctrl-d:preview-half-page-down,ctrl-u:preview-half-page-up'
-export FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS --bind change:first"
+export FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS --bind change:first --color=bg:-1,gutter:-1,bg+:-1"
 # CTRL-T's command
 export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
 export FZF_CTRL_T_OPTS="

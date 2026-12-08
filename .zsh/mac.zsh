@@ -6,7 +6,7 @@ export ICLOUD_DIR="$HOME/Library/Mobile Documents/com~apple~CloudDocs"
 # -------- SOURCES & 3RD PARTY TOOLS --------
 
 # theme for fzf
-source ~/tokyonight.nvim/extras/fzf/tokyonight_night.sh
+# source ~/tokyonight.nvim/extras/fzf/tokyonight_night.sh
 
 
 # -------- OPTIONS --------
