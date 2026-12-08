@@ -12,6 +12,9 @@ scroll_off = 40
 theme = "tokyonight-moon"
 wrap_lines = true
 
+[keybindings]
+"hunk.review.saveNote" = "alt+enter" # default ctrl+s conflicts with zellij
+
 [vcs]
 watch = true
 
