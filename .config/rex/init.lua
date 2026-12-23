@@ -59,13 +59,9 @@ local function focused_repo(block_id)
 	return git and git.ok and (git.stdout:gsub("%s+$", "")) or nil
 end
 
-local rex_cli = os.getenv("HOME")
-	.. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
-
--- Runs scripts/<script>.lua for the focused repo. With own_tab, the script runs
--- in a background tab of its own; without, it runs in the background and opens
--- whatever tabs it needs itself.
-local function script_action(name, title, script, own_tab)
+-- Runs scripts/<script>.lua for the focused repo in a background tab of its
+-- own, with any extra key=value args.
+local function script_action(name, title, script, args)
 	rex.action({
 		name = name,
 		title = title,
@@ -77,17 +73,8 @@ local function script_action(name, title, script, own_tab)
 			end
 			local path = os.getenv("HOME") .. "/.config/rex/scripts/" .. script .. ".lua"
 			local command = { "rex", "do", "-s", ctx.session_id, path, "dir=" .. repo }
-
-			if not own_tab then
-				-- Started detached through the server's own binary, so the script
-				-- is not a child of the focused pane. When it closes its own tab, it
-				-- must not take the pane that launched it (e.g. OpenCode) with it.
-				command[1] = rex_cli
-				local _, err = rex.exec.start(command, { cwd = repo, detach = true })
-				if err then
-					error(err, 0)
-				end
-				return
+			for _, arg in ipairs(args or {}) do
+				table.insert(command, arg)
 			end
 
 			local _, err = rex.session.new_window({
@@ -105,8 +92,9 @@ local function script_action(name, title, script, own_tab)
 	})
 end
 
-script_action("gates", "Gates", "gates", false)
-script_action("ci_watch", "CI", "ci-watch", true)
+-- gates closes its tab itself when every gate passed.
+script_action("gates", "Gates", "gates", { "close=1" })
+script_action("ci_watch", "CI", "ci-watch")
 
 rex.bind("exec/g", "gates")
 rex.bind("exec/c", "ci_watch")
