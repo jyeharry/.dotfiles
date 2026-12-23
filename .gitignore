@@ -42,7 +42,7 @@
 !.config/opencode
 !.config/opencode/**/*
 !.config/rex
-!.config/rex/*
+!.config/rex/**/*
 !.config/ripgreprc
 !.config/starship.toml
 !.config/swayosd/
