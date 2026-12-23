@@ -41,6 +41,8 @@
 !.config/mise/**/*
 !.config/opencode
 !.config/opencode/**/*
+!.config/rex
+!.config/rex/init.lua
 !.config/ripgreprc
 !.config/starship.toml
 !.config/swayosd/
