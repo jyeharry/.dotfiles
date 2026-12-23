@@ -16,7 +16,7 @@
         "type": "local",
         "command": [
           "npx",
-          "chrome-devtools-mcp@latest"
+          "chrome-devtools-mcp@1.17.0"
         ],
         "disabled": false
       },
@@ -79,5 +79,6 @@
   },
   "websearch": {
     "provider": "random",
-  }
+  },
+  "plugins": []
 }
