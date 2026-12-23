@@ -10,15 +10,15 @@ persistent-workspaces = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']
 on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
 
 [mode.main.binding]
-# alt-h = 'focus --boundaries-action wrap-around-the-workspace left'
-# alt-j = 'focus --boundaries-action wrap-around-the-workspace down'
-# alt-k = 'focus --boundaries-action wrap-around-the-workspace up'
-# alt-l = 'focus --boundaries-action wrap-around-the-workspace right'
+alt-shift-h = 'focus --boundaries-action wrap-around-the-workspace left'
+alt-shift-j = 'focus --boundaries-action wrap-around-the-workspace down'
+alt-shift-k = 'focus --boundaries-action wrap-around-the-workspace up'
+alt-shift-l = 'focus --boundaries-action wrap-around-the-workspace right'
 
-alt-shift-h = 'move left'
-alt-shift-j = 'move down'
-alt-shift-k = 'move up'
-alt-shift-l = 'move right'
+# alt-shift-h = 'move left'
+# alt-shift-j = 'move down'
+# alt-shift-k = 'move up'
+# alt-shift-l = 'move right'
 
 alt-minus = 'split horizontal'
 alt-backslash = 'split vertical'
