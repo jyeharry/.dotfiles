@@ -1,3 +1,25 @@
+-- Resume the programs that project.lua starts after a server restart.
+rex.set("resume.trust.nvim", {
+  command = { "nvim" },
+  dir     = "~/projects",
+  detect  = true,
+})
+
+rex.set("resume.trust.lazygit", {
+  command = { "lazygit" },
+  dir     = "~/projects",
+  detect  = true,
+})
+
+-- OpenCode doesn't report a session, so detect a bare `opencode`
+-- and reopen the last session in that directory.
+rex.set("resume.trust.opencode_detect", {
+  command = { "opencode" },
+  run     = { "opencode", "--continue" },
+  dir     = "~/projects",
+  detect  = true,
+})
+
 -- Migrated from zellij (~/.config/zellij/config.kdl) and iTerm2.
 -- zellij starts in locked mode, so Rex with no mode active is zellij's locked mode,
 -- and zellij's normal mode is the Rex mode "command" (entered with ctrl+s).
