@@ -4,15 +4,18 @@
 -- Opens its own background Gates tab: a summary pane and one pane per gate.
 -- It only ever closes panes it created. A gate that passes closes its pane; a
 -- failed gate keeps its pane open with the output. When every gate passed the
--- summary pane closes too, which removes the tab. The summary also prints
--- where the script was run, and the script exits 1 when any gate failed.
--- The summary pane sends a macOS notification at the end (OSC 9, needs
--- Settings > Notifications > Terminal notifications).
+-- summary pane closes too, which removes the tab. The script exits 1 when any
+-- gate failed, was closed by hand, or ran past the time limit. The summary pane
+-- sends a macOS notification at the end.
+
+package.path = os.getenv("HOME") .. "/.config/rex/?.lua;" .. package.path
+local util = require("funcs.util")
 
 local dir = assert(rex.args.dir, "pass dir=<repo root>")
 local repo = dir:match("([^/]+)/*$")
 local shell = "com.superlogical.terminal.shell"
 local terminal = "com.superlogical.terminal"
+local timeout_seconds = 30 * 60
 
 -- build runs before check:budgets because budgets measures the built files.
 local gates = {
@@ -25,18 +28,14 @@ local gates = {
 	{ name = "build + budgets", command = { "sh", "-c", "npm run build && exec npm run check:budgets" } },
 }
 
--- The summary pane shows this file as the script appends to it.
-local summary_path = (os.getenv("TMPDIR") or "/tmp") .. "/rex-gates-" .. os.time() .. "-" .. math.random(1e6) .. ".log"
+-- The summary pane tails this file, so writing to it is how the script talks
+-- to that pane, notifications included.
+local summary_path = os.tmpname()
 local summary_file = assert(io.open(summary_path, "w"))
 
 local function report(line)
 	print(line)
 	summary_file:write(line .. "\n")
-	summary_file:flush()
-end
-
-local function notify(message)
-	summary_file:write("\27]9;" .. message .. "\7")
 	summary_file:flush()
 end
 
@@ -72,43 +71,56 @@ local window = assert(rex.session.new_window({
 local summary_block = window.block_ids[1]
 local running = {}
 for index, gate in ipairs(gates) do
-	gate.block_id = window.block_ids[index + 1]
-	running[gate.block_id] = gate
+	running[window.block_ids[index + 1]] = gate
 end
 
 local function close(block_id)
 	rex.call("block.close", { session_id = rex.session_id, block_id = block_id })
 end
 
--- The exit code of a gate's command, or nil while it is still running.
-local function exit_code(gate)
-	local process = rex.block.call(terminal, "process", { block_id = gate.block_id })
-	return process and process.child == nil and process.last_exit and process.last_exit.exit_code or nil
+-- "passed", "failed (exit n)", "closed", or nil while the gate is still running.
+local function outcome(block_id)
+	local process = rex.block.call(terminal, "process", { block_id = block_id })
+	if not process then
+		return "closed"
+	end
+	if process.child ~= nil or not process.last_exit then
+		return nil
+	end
+	local code = process.last_exit.exit_code
+	return code == 0 and "passed" or "failed (exit " .. tostring(code) .. ")"
 end
 
-report("Gates for " .. repo)
-local remaining, failed = #gates, {}
-while remaining > 0 do
+report("Gates for " .. repo .. " (" .. dir .. ")")
+local failed = {}
+local deadline = os.time() + timeout_seconds
+while next(running) do
 	rex.sleep(1)
 	for block_id, gate in pairs(running) do
-		local code = exit_code(gate)
-		if code then
+		local result = outcome(block_id)
+		if result then
 			running[block_id] = nil
-			remaining = remaining - 1
-			if code == 0 then
+			if result == "passed" then
 				report("  ✓ " .. gate.name)
 				close(block_id)
 			else
-				report("  ✗ " .. gate.name .. " (exit " .. tostring(code) .. ")")
+				report("  ✗ " .. gate.name .. " " .. result)
 				table.insert(failed, gate.name)
 			end
 		end
+	end
+	if os.time() > deadline then
+		for _, gate in pairs(running) do
+			report("  ✗ " .. gate.name .. " timed out")
+			table.insert(failed, gate.name)
+		end
+		break
 	end
 end
 
 if #failed == 0 then
 	report("All gates passed")
-	notify("Gates passed: " .. repo)
+	util.notify("Gates passed: " .. repo, summary_file)
 	-- Give tail a moment to deliver the notification before its pane closes.
 	rex.sleep(1)
 	close(summary_block)
@@ -117,7 +129,7 @@ if #failed == 0 then
 else
 	local summary = #failed .. " failed (" .. table.concat(failed, ", ") .. ")"
 	report("\n" .. summary)
-	notify("Gates: " .. summary)
+	util.notify("Gates: " .. summary, summary_file)
 	summary_file:close()
 	rex.stop(1)
 end

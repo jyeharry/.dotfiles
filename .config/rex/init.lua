@@ -1,31 +1,16 @@
 -- Resume the programs that project.lua starts after a server restart.
-rex.set("resume.trust.nvim", {
-	command = { "nvim" },
-	dir = "~/projects",
-	detect = true,
-})
-
-rex.set("resume.trust.lazygit", {
-	command = { "lazygit" },
-	dir = "~/projects",
-	detect = true,
-})
-
--- OpenCode doesn't report a session, so detect a bare `opencode`
--- and reopen the last session in that directory.
-rex.set("resume.trust.opencode_detect", {
-	command = { "opencode" },
-	run = { "opencode", "--continue" },
-	dir = "~/projects",
-	detect = true,
-})
-
--- rex.set("resume.trust.hunk", {
---   command = { "hunk" },
---   run = { "hunk", "diff" },
---   dir = "~/projects",
---   detect = true,
--- })
+local resumable = {
+	nvim = { command = { "nvim" } },
+	lazygit = { command = { "lazygit" } },
+	-- OpenCode doesn't report a session, so detect a bare `opencode`
+	-- and reopen the last session in that directory.
+	opencode_detect = { command = { "opencode" }, run = { "opencode", "--continue" } },
+}
+for name, program in pairs(resumable) do
+	program.dir = "~/projects"
+	program.detect = true
+	rex.set("resume.trust." .. name, program)
+end
 
 rex.action({
 	name = "then_normal",
@@ -37,72 +22,26 @@ rex.action({
 	end,
 })
 
-local modes = {
-	"command",
-	"tab",
-	"scroll",
-	"session",
-	"exec",
-}
-for _, m in ipairs(modes) do
-	rex.mode(m, { exclusive = true })
-end
-
 -- zellij locked (Rex: no mode)
 rex.bind("ctrl+s", "client.mode.enter", { name = "command" })
 
--- Keys shared by several modes (shared_except / shared_among)
-local function shared(mode, keys)
-	for key, target in pairs(keys) do
-		if target == "exit" then
-			rex.bind(mode .. "/" .. key, "client.mode.exit_all")
-		else
-			rex.bind(mode .. "/" .. key, "client.mode.enter", { name = target })
-		end
+-- Keys that switch between the modes. Pressing a mode's own key from inside
+-- it goes back to command mode.
+local mode_keys = { o = "session", s = "scroll", t = "tab" }
+local switchable = { "command", "tab", "scroll", "session" }
+
+-- exec mode: ctrl+s then x, then a letter runs a script from scripts/.
+for _, mode in ipairs({ "exec", unpack(switchable) }) do
+	rex.mode(mode, { exclusive = true })
+	for _, key in ipairs({ "ctrl+s", "enter", "esc" }) do
+		rex.bind(mode .. "/" .. key, "client.mode.exit_all")
 	end
 end
 
-shared("command", {
-	["ctrl+s"] = "exit",
-	enter = "exit",
-	esc = "exit",
-	o = "session",
-	s = "scroll",
-	t = "tab",
-})
-shared("tab", {
-	["ctrl+s"] = "exit",
-	enter = "exit",
-	esc = "exit",
-	o = "session",
-	s = "scroll",
-	t = "command",
-})
-shared("scroll", {
-	["ctrl+s"] = "exit",
-	enter = "exit",
-	esc = "exit",
-	o = "session",
-	s = "command",
-	t = "tab",
-})
-shared("session", {
-	["ctrl+s"] = "exit",
-	enter = "exit",
-	esc = "exit",
-	o = "command",
-	s = "scroll",
-	t = "tab",
-})
-
--- exec mode: ctrl+s then x, then a letter runs a script from scripts/.
-shared("exec", {
-	["ctrl+s"] = "exit",
-	enter = "exit",
-	esc = "exit",
-})
-
-for _, mode in ipairs({ "command", "tab", "scroll", "session" }) do
+for _, mode in ipairs(switchable) do
+	for key, target in pairs(mode_keys) do
+		rex.bind(mode .. "/" .. key, "client.mode.enter", { name = target == mode and "command" or target })
+	end
 	rex.bind(mode .. "/x", "client.mode.enter", { name = "exec" })
 end
 
@@ -140,7 +79,9 @@ local function script_action(name, title, script, own_tab)
 			local command = { "rex", "do", "-s", ctx.session_id, path, "dir=" .. repo }
 
 			if not own_tab then
-				-- Background commands don't get the login shell's PATH, so rex needs its full path.
+				-- Started detached through the server's own binary, so the script
+				-- is not a child of the focused pane. When it closes its own tab, it
+				-- must not take the pane that launched it (e.g. OpenCode) with it.
 				command[1] = rex_cli
 				local _, err = rex.exec.start(command, { cwd = repo, detach = true })
 				if err then
