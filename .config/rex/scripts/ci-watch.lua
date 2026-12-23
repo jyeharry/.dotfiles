@@ -10,6 +10,10 @@
 -- the failed tests from the run's merged report, reruns the failed jobs once,
 -- and on attempt 2 sorts those tests into flaky (passed on rerun) and failed
 -- both times (needs investigation). Any other failure is reported, not rerun.
+--
+-- Non-Playwright failures (lint, prettier, ...) and Playwright tests that
+-- failed both times open OpenCode in plan mode in a split to the right, with
+-- the failed logs or downloaded reports, to investigate without changing files.
 
 local dir = assert(rex.args.dir, "pass dir=<repo root>")
 local workflow = "pull-request.yml"
@@ -58,7 +62,7 @@ local function latest_run(branch)
 end
 
 local function run_details(id)
-	return gh_json({ "gh", "run", "view", tostring(id), "--json", "status,conclusion,attempt,jobs,url" })
+	return gh_json({ "gh", "run", "view", tostring(id), "--json", "status,conclusion,attempt,jobs,url,headBranch,headSha" })
 end
 
 local function is_playwright_job(name)
@@ -126,7 +130,7 @@ local function report_results(id, attempt)
 	for _, suite in ipairs(report.suites or {}) do
 		walk(suite)
 	end
-	return results
+	return results, nil, target
 end
 
 local function failures_of(results)
@@ -142,6 +146,55 @@ end
 
 -- Tests that failed on attempt 1, kept per run for the attempt 2 comparison.
 local first_failures = {}
+-- Where attempt 1's report was downloaded, kept per run for the investigation.
+local first_reports = {}
+
+local function write_file(path, text)
+	local file = assert(io.open(path, "w"))
+	file:write(text)
+	file:close()
+end
+
+-- Opens OpenCode in plan mode in a split to the right of the watcher, with a
+-- prompt describing the failure. Plan mode keeps it from changing files.
+local function investigate(id, details, sections)
+	local base = tmp .. "/ci-watch-" .. id .. "-" .. details.attempt
+	local prompt = table.concat({
+		"# CI failure on " .. tostring(details.headBranch) .. " (" .. tostring(details.headSha) .. ")",
+		"",
+		"Run: " .. details.url .. " (attempt " .. details.attempt .. ")",
+		"",
+		table.concat(sections, "\n\n"),
+		"",
+		"Investigate why this failed and propose a fix. Do not modify any files;",
+		"only plan. I will tell you if and when to make changes.",
+	}, "\n")
+	local prompt_file = base .. "-prompt.md"
+	write_file(prompt_file, prompt)
+
+	local title = "CI " .. id .. " attempt " .. details.attempt
+	local script = "opencode run --agent plan --title \"$1\" --file \"$2\" "
+		.. "'Investigate the CI failure described in the attached file. Plan only, do not modify files.' "
+		.. "&& exec opencode --continue"
+	local argv = { "rex", "split", "--split=right", "--focus=false", "-c", dir }
+	local block = os.getenv("REX_BLOCK")
+	if block and block ~= "" then
+		table.insert(argv, "-b")
+		table.insert(argv, block)
+	else
+		argv = { "rex", "window", "new", title, "--focus=false", "-c", dir }
+	end
+	for _, word in ipairs({ "--", "sh", "-c", script, "sh", title, prompt_file }) do
+		table.insert(argv, word)
+	end
+
+	local ok, err = run(argv)
+	if ok then
+		say("→ OpenCode (plan mode) is investigating, prompt: " .. prompt_file)
+	else
+		say("! could not start OpenCode: " .. tostring(err))
+	end
+end
 
 local function handle_attempt_one_failure(id, details)
 	local playwright, other = failed_jobs(details)
@@ -151,7 +204,13 @@ local function handle_attempt_one_failure(id, details)
 		if log then
 			print(log)
 		end
-		notify("CI failed: " .. table.concat(other, ", "))
+		notify("CI failed: " .. table.concat(other, ", ") .. ", OpenCode investigating")
+		local log_file = tmp .. "/ci-watch-" .. id .. "-1-failed.log"
+		write_file(log_file, log or "")
+		investigate(id, details, {
+			"Failed jobs: " .. table.concat(other, ", "),
+			"The failed job logs (`gh run view " .. id .. " --log-failed`) are in " .. log_file,
+		})
 		return
 	end
 	if #playwright == 0 then
@@ -160,9 +219,10 @@ local function handle_attempt_one_failure(id, details)
 		return
 	end
 
-	local results, err = report_results(id, 1)
+	local results, err, report_dir = report_results(id, 1)
 	if results then
 		first_failures[id] = failures_of(results)
+		first_reports[id] = report_dir
 		say("✗ " .. #first_failures[id] .. " Playwright test(s) failed:")
 		for _, key in ipairs(first_failures[id]) do
 			print("    " .. key)
@@ -189,7 +249,8 @@ local function handle_attempt_two(id, details)
 		return
 	end
 
-	local results = report_results(id, 2) or {}
+	local results, _, second_report = report_results(id, 2)
+	results = results or {}
 	local flaky, both, unknown = {}, {}, {}
 	for _, key in ipairs(before) do
 		if results[key] == true then
@@ -215,7 +276,21 @@ local function handle_attempt_two(id, details)
 	list("Not in the rerun report", unknown)
 
 	notify("CI rerun: " .. #flaky .. " flaky, " .. #both .. " failed both times")
+
+	if #both > 0 then
+		local reports = {}
+		for attempt, path in pairs({ first_reports[id], second_report }) do
+			table.insert(reports, "- attempt " .. attempt .. ": " .. path
+				.. " (test-results/report.json, plus traces and screenshots)")
+		end
+		investigate(id, details, {
+			"These Playwright tests (project  file  title) failed on attempt 1 and again on the rerun, so they are probably not flaky:\n\n    "
+				.. table.concat(both, "\n    "),
+			"Downloaded Playwright reports:\n" .. (#reports > 0 and table.concat(reports, "\n") or "- none could be downloaded"),
+		})
+	end
 	first_failures[id] = nil
+	first_reports[id] = nil
 end
 
 local function handle_finished(id, details)
