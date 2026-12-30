@@ -14,3 +14,4 @@ end
 
 require("actions")
 require("keybinds")
+require("rex-navigator").setup()
