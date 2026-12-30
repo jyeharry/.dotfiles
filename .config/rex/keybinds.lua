@@ -4,12 +4,12 @@ rex.bind("ctrl+s", "client.mode.enter", { name = "command" })
 -- ctrl-s is now highjacked; double press to send ctrl-s
 rex.bind("command/ctrl+s", "then_normal", { action = "pane.send_key", args = { key = "ctrl+s" } })
 
-local all_modes = { "command", "pane", "tab", "scroll", "session", "exec", "resize" }
+local all_modes = { "command", "pane", "tab", "session", "exec", "resize" }
 
 -- Keys that switch between the modes. Pressing a mode's own key from inside it
 -- goes back to command mode. exec is excluded so that we have more keys for
 -- mapping to actions
-local mode_keys = { o = "session", p = "pane", s = "scroll", t = "tab", r = "resize" }
+local mode_keys = { o = "session", p = "pane", t = "tab", r = "resize" }
 local switchable = {}
 for _, mode in ipairs(all_modes) do
 	if mode ~= "exec" then
@@ -24,6 +24,7 @@ for _, mode in ipairs(switchable) do
 		rex.bind(mode .. "/" .. key, "client.mode.enter", { name = target == mode and "command" or target })
 	end
 	rex.bind(mode .. "/x", "client.mode.enter", { name = "exec" })
+	rex.bind(mode .. "/s", "pane.copy_mode.enter")
 end
 
 -- set exit mappings for each mode
@@ -104,27 +105,6 @@ rex.bind("resize/shift+j", "pane.resize", {
 })
 
 rex.bind("resize/=", "pane.balance")
-
--- SCROLL MAPPINGS
-rex.bind("scroll/pagedown", "client.scroll.page_down")
-rex.bind("scroll/right", "client.scroll.page_down")
-rex.bind("scroll/ctrl+f", "client.scroll.page_down")
-rex.bind("scroll/f", "client.scroll.page_down")
-
-rex.bind("scroll/pageup", "client.scroll.page_up")
-rex.bind("scroll/left", "client.scroll.page_up")
-rex.bind("scroll/ctrl+b", "client.scroll.page_up")
-rex.bind("scroll/b", "client.scroll.page_up")
-
-rex.bind("scroll/down", "client.scroll.lines", { count = 1 })
-rex.bind("scroll/j", "client.scroll.lines", { count = 1 })
-rex.bind("scroll/up", "client.scroll.lines", { count = -1 })
-rex.bind("scroll/k", "client.scroll.lines", { count = -1 })
-
-rex.bind("scroll/ctrl+c", "then_normal", { action = "client.scroll.bottom" })
-rex.bind("scroll/shift+g", "client.scroll.bottom")
-rex.bind("scroll/d", "client.scroll.pages", { count = 0.5 })
-rex.bind("scroll/u", "client.scroll.pages", { count = -0.5 })
 
 -- SESSION MAPPINGS
 rex.bind("session/]", "session.next")
