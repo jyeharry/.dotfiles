@@ -12,6 +12,8 @@ for name, program in pairs(resumable) do
 	rex.set("resume.trust." .. name, program)
 end
 
+require("actions")
+
 rex.action({
 	name = "then_normal",
 	title = "Run an action and return to normal mode",
@@ -29,11 +31,11 @@ rex.bind("ctrl+s", "client.mode.enter", { name = "command" })
 rex.bind("command/ctrl+s", "then_normal", { action = "pane.send_key", args = { key = "ctrl+s" } })
 
 -- modes
-local all_modes = { "command", "tab", "scroll", "session", "exec", "resize" }
+local all_modes = { "command", "pane", "tab", "scroll", "session", "exec", "resize" }
 
 -- Keys that switch between the modes. Pressing a mode's own key from inside
 -- it goes back to command mode.
-local mode_keys = { o = "session", s = "scroll", t = "tab", r = "resize" }
+local mode_keys = { o = "session", p = "pane", s = "scroll", t = "tab", r = "resize" }
 local switchable = {}
 for _, mode in ipairs(all_modes) do
 	if mode ~= "exec" then
@@ -110,6 +112,14 @@ script_action("ci_watch", "CI", "ci-watch")
 
 rex.bind("exec/g", "gates")
 rex.bind("exec/c", "ci_watch")
+rex.bind("exec/p", "open_project")
+
+rex.bind("pane/r", "then_normal", { action = "pane.rename" })
+rex.bind("pane/f", "pane.zoom")
+rex.bind("pane/h", "pane.focus.left")
+rex.bind("pane/k", "pane.focus.up")
+rex.bind("pane/l", "pane.focus.right")
+rex.bind("pane/j", "pane.focus.down")
 
 rex.bind("tab/r", "then_normal", { action = "client.tab.rename" })
 rex.bind("tab/[", "client.tab.previous")
@@ -118,6 +128,9 @@ rex.bind("tab/k", "client.tab.previous")
 rex.bind("tab/]", "client.tab.next")
 rex.bind("tab/l", "client.tab.next")
 rex.bind("tab/j", "client.tab.next")
+
+rex.bind("cmd+[", "client.tab.previous")
+rex.bind("cmd+]", "client.tab.next")
 
 rex.bind("resize/left", "pane.resize", { direction = "left" })
 rex.bind("resize/h", "pane.resize", { direction = "left" })
@@ -191,5 +204,6 @@ rex.bind("session/[", "session.previous")
 rex.bind("session/h", "session.previous")
 rex.bind("session/k", "session.previous")
 rex.bind("session/r", "then_normal", { action = "session.rename" })
+rex.bind("session/n", "then_normal", { action = "session.new" })
 rex.bind("session/cmd+w", "session.close")
 rex.bind("session/shift+cmd+t", "session.undo_close")
