@@ -56,4 +56,18 @@ function M.trim(text)
 	return (text:gsub("%s+$", ""))
 end
 
+-- The repository the focused pane is working in, or nil.
+function M.focused_repo(block_id)
+	local process = rex.block.call("com.superlogical.terminal", "process", { block_id = block_id })
+	local cwd = process and process.foreground and process.foreground.cwd
+	if not cwd and process and process.ancestors and process.ancestors[1] then
+		cwd = process.ancestors[1].cwd
+	end
+	if not cwd then
+		return nil
+	end
+	local git = rex.exec({ "git", "rev-parse", "--show-toplevel" }, { cwd = cwd })
+	return git and git.ok and (git.stdout:gsub("%s+$", "")) or nil
+end
+
 return M
